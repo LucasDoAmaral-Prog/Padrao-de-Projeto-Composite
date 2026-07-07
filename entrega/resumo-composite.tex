@@ -1,0 +1,179 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,left=1.35cm,right=1.35cm,top=1.2cm,bottom=1.2cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{fancyhdr}
+
+\definecolor{navy}{HTML}{0B1F33}
+\definecolor{teal}{HTML}{007F82}
+\definecolor{ice}{HTML}{EFF6F7}
+\definecolor{lime}{HTML}{D9F99D}
+\definecolor{muted}{HTML}{526775}
+
+\hypersetup{colorlinks=true,urlcolor=teal,linkcolor=teal}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt}
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.08}
+\setlist[itemize]{nosep,leftmargin=1.15em,topsep=1pt}
+\setlist[enumerate]{nosep,leftmargin=1.35em,topsep=1pt}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{Atividade: Padrões de Projeto}
+\rhead{Composite -- exemplo guiado}
+\cfoot{\thepage\ de 2}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcommand{\sectiontitle}[1]{%
+  \vspace{2pt}{\color{teal}\bfseries\large #1}\par\vspace{1pt}%
+}
+\newcommand{\smallsection}[1]{%
+  \vspace{2pt}{\color{navy}\bfseries #1}\par\vspace{1pt}%
+}
+\AtEndDocument{%
+  \ifnum\value{page}=2\relax
+  \else\PackageError{resumo-composite}{O documento deve ter exatamente duas paginas}{Ajuste o conteudo antes de gerar o PDF.}\fi
+}
+
+\begin{document}
+\fontsize{8.8}{10.25}\selectfont
+
+% ========================= PÁGINA 1 =========================
+\begin{center}
+  {\fontsize{18}{20}\selectfont\bfseries\color{navy}Composite em uma reforma hospitalar}\\[1pt]
+  {\color{muted}Resumo e roteiro explicativo do exemplo guiado}
+\end{center}
+
+\rowcolors{1}{ice}{white}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.45cm}X >{\bfseries}p{1.55cm}X}
+  Padrão & Composite & Categoria & Estrutural \\
+  Domínio & Acompanhamento de orçamento e avanço de obra hospitalar & Vídeo & \url{https://youtu.be/UNbkf46d1rA} \\
+  GitHub & \url{https://github.com/LucasDoAmaral-Prog/Padrao-de-Projeto-Composite.git} & Grupo & Lucas Alberto Rosa do Amaral - 284019 \n Rafael Ozório Solvato - 284033 \n João Pedro Mamede da Silva - 284010 \n Rafael Silva Corrêa - 243211 \\
+  Entrega & Código-fonte, UML, slides e este resumo & Arquivo & \texttt{resumo-composite.tex} \\
+\end{tabularx}
+
+\sectiontitle{1. O sistema que está sendo demonstrado}
+
+O exemplo simula um sistema de acompanhamento de uma reforma no Hospital Municipal, focado na ala cirúrgica. A obra é dividida em partes: projeto, pacotes de trabalho e serviços finais. Essa divisão é importante porque o gestor não quer ver apenas o total da obra; ele também precisa consultar quanto foi planejado, quanto já foi gasto e quanto foi realmente executado em cada nível da hierarquia.
+
+O sistema não lê dados pelo teclado. As entradas ficam fixas em \texttt{HospitalRenovationScenario.java}, dentro das chamadas \texttt{service(...)}. Isso foi feito para o vídeo ficar reprodutível: ao rodar o projeto, o professor verá sempre o mesmo cenário, os mesmos cálculos e a mesma comparação antes/depois. Os códigos dos serviços são identificadores didáticos: \texttt{ELE} significa elétrica, \texttt{CLIM} significa climatização e \texttt{ACESS} significa acessibilidade; o número indica a ordem do serviço naquela área.
+
+\sectiontitle{2. Entradas do cenário}
+
+\rowcolors{2}{ice}{white}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.35cm}X p{1.55cm}p{1.55cm}p{1.85cm}p{1.75cm}}
+  \toprule
+  Código & Serviço & Planejado & Executado & Custo unit. & Custo real \\
+  \midrule
+  ELE-01 & Adequação de quadros elétricos & 4 un & 3 un & R\$ 35.000 & R\$ 112.000 \\
+  ELE-02 & Circuitos críticos e tomadas hospitalares & 120 pontos & 80 pontos & R\$ 800 & R\$ 70.000 \\
+  CLIM-01 & Unidades de tratamento de ar & 3 un & 1,5 un & R\$ 95.000 & R\$ 170.000 \\
+  CLIM-02 & Dutos para pressão controlada & 400 m & 160 m & R\$ 450 & R\$ 90.000 \\
+  ACESS-01 & Corrimãos e barras de apoio & 180 m & 180 m & R\$ 220 & R\$ 40.000 \\
+  ACESS-02 & Sanitários acessíveis & 6 un & 2 un & R\$ 18.000 & R\$ 42.000 \\
+  \bottomrule
+\end{tabularx}
+
+\smallsection{Como uma entrada vira cálculo}
+
+Cada serviço preenche variáveis da classe \texttt{ServiceItem}: \texttt{code}, \texttt{description}, \texttt{unit}, \texttt{plannedQuantity}, \texttt{completedQuantity}, \texttt{unitCost} e \texttt{actualCost}. A partir delas, o sistema calcula:
+
+\begin{tabularx}{\textwidth}{>{\bfseries}p{1.1cm}X X}
+  \toprule
+  Sigla & Significado & Fórmula usada \\
+  \midrule
+  PV & Custo planejado & quantidade planejada $\times$ custo unitário \\
+  EV & Valor agregado, isto é, valor do trabalho concluído & quantidade executada $\times$ custo unitário \\
+  AC & Custo realizado & gasto real informado no serviço \\
+  CV & Variação de custo & EV $-$ AC \\
+  CPI & Índice de desempenho de custo & EV $\div$ AC \\
+  \bottomrule
+\end{tabularx}
+
+Exemplo: em \texttt{ELE-01}, foram planejadas 4 unidades a R\$ 35.000,00. Logo, PV = R\$ 140.000,00. Como 3 unidades foram executadas, EV = R\$ 105.000,00. O AC informado é R\$ 112.000,00. Esse mesmo raciocínio é repetido para todos os serviços e depois somado nos pacotes.
+
+\colorbox{lime}{\parbox{0.97\textwidth}{%
+\textbf{Saída final esperada:} PV = R\$ 848.600,00; AC = R\$ 524.000,00; EV = R\$ 459.100,00; avanço = 54,1\%; CV = -R\$ 64.900,00; CPI = 0,876.}}
+
+\newpage
+
+% ========================= PÁGINA 2 =========================
+\begin{center}
+  {\fontsize{16}{18}\selectfont\bfseries\color{navy}Como o padrão entra no sistema}\\[1pt]
+  {\color{muted}A explicação do vídeo deve partir do domínio, passar pelo código e terminar na comparação.}
+\end{center}
+
+\sectiontitle{3. Por que havia um problema de projeto}
+
+Na versão inicial, representada por \texttt{BeforeComposite.java}, a árvore da obra era manipulada com \texttt{Object}, \texttt{List<Object>} e verificações com \texttt{instanceof}. Além disso, havia percursos separados para calcular PV, AC e EV. O problema não era o resultado numérico, pois ele estava correto; o problema era o desenho do código. Quanto mais tipos ou níveis fossem adicionados, mais os cálculos ficariam acoplados às classes concretas e mais difícil seria manter o sistema.
+
+\sectiontitle{4. Refatoração com Composite}
+
+O Composite é adequado porque o domínio é uma relação parte--todo: um projeto contém pacotes, pacotes podem conter outros pacotes e, no fim, existem serviços. Todos precisam responder à mesma operação principal: gerar um \texttt{snapshot()} com PV, AC e EV.
+
+\rowcolors{2}{ice}{white}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.0cm}p{2.15cm}X}
+  \toprule
+  Arquivo/classe & Papel & Responsabilidade no exemplo \\
+  \midrule
+  \texttt{BudgetComponent} & Component & Interface comum para serviço e pacote. \\
+  \texttt{ServiceItem} & Leaf & Calcula os valores de um serviço sem filhos. \\
+  \texttt{WorkPackage} & Composite & Guarda \texttt{List<BudgetComponent>} e soma \texttt{child.snapshot()}. \\
+  \texttt{BudgetSnapshot} & Resultado & Carrega PV, AC, EV, avanço, CV e CPI. \\
+  \texttt{HospitalRenovationScenario} & Cenário & Cadastra entradas e monta a árvore da obra. \\
+  \texttt{Main} & Client & Executa, compara antes/depois e imprime o terminal. \\
+  \texttt{Money} & Apoio & Usa \texttt{BigDecimal} para dinheiro e formatação. \\
+  \bottomrule
+\end{tabularx}
+
+\smallsection{Comparação antes/depois}
+
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.6cm}XX}
+  \toprule
+  Aspecto & Antes & Depois com Composite \\
+  \midrule
+  Abstração & \texttt{Object} e \texttt{instanceof} & \texttt{BudgetComponent} e polimorfismo \\
+  Estrutura & \texttt{List<Object>} & \texttt{List<BudgetComponent>} \\
+  Cálculo & Três percursos separados & Um \texttt{snapshot()} recursivo \\
+  Manutenção & Regras espalhadas & Regra fica no objeto responsável \\
+  Evolução & Novo tipo altera cálculos existentes & Novo componente implementa o contrato \\
+  \bottomrule
+\end{tabularx}
+
+\sectiontitle{5. Roteiro narrativo do vídeo}
+
+\begin{enumerate}
+  \item \textbf{Apresentar o sistema:} ``Vamos acompanhar uma reforma hospitalar organizada como árvore: projeto, pacotes e serviços.''
+  \item \textbf{Mostrar as entradas:} abrir \texttt{HospitalRenovationScenario.java}, explicar uma chamada \texttt{service(...)} e a legenda \texttt{ELE}, \texttt{CLIM}, \texttt{ACESS}.
+  \item \textbf{Explicar a saída:} mostrar PV, EV, AC, CV e CPI; usar \texttt{ELE-01} como exemplo curto.
+  \item \textbf{Mostrar o antes:} abrir \texttt{BeforeComposite.java} e apontar \texttt{Object}, \texttt{List<Object>}, \texttt{instanceof} e repetição.
+  \item \textbf{Mostrar o depois:} explicar \texttt{BudgetComponent}, \texttt{ServiceItem.snapshot()} e \texttt{WorkPackage.snapshot()}.
+  \item \textbf{Rodar o projeto:} executar \texttt{powershell -ExecutionPolicy Bypass -File scripts\textbackslash run.ps1} e comentar as seções do terminal.
+\end{enumerate}
+
+\smallsection{Comando e fechamento}
+
+O comando recomendado é \texttt{powershell -ExecutionPolicy Bypass -File scripts\textbackslash run.ps1}; ele compila os \texttt{.java} e executa \texttt{Main}. A conclusão deve destacar que a refatoração preservou os valores, mas melhorou baixo acoplamento, alta coesão, flexibilidade, extensibilidade e manutenção. O padrão deve ser usado com cuidado quando não há hierarquia real, quando há risco de ciclos ou quando a interface comum fica genérica demais.
+
+\sectiontitle{Fontes consultadas}
+
+{\fontsize{7.4}{8.5}\selectfont
+\begin{enumerate}
+  \item GAMMA, E. et al. \emph{Design Patterns: Elements of Reusable Object-Oriented Software}. 1994.
+  \item Refactoring.Guru. Composite. \url{https://refactoring.guru/design-patterns/composite}
+  \item BRASIL. Decreto n.º 7.983/2013. \url{https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7983.htm}
+  \item CAIXA. SINAPI. \url{https://www.caixa.gov.br/poder-publico/modernizacao-gestao/sinapi/Paginas/default.aspx}
+  \item TCU. Orientações para elaboração de planilhas orçamentárias de obras públicas.
+  \item ORACLE. \texttt{BigDecimal} API. \url{https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/math/BigDecimal.html}
+\end{enumerate}}
+
+\end{document}

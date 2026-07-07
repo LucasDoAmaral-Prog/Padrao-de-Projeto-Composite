@@ -1,0 +1,176 @@
+@startuml
+title UML completo — Composite no acompanhamento de reforma hospitalar
+caption O diagrama mostra o problema antes do padrão, a solução com Composite e como o sistema é executado.
+
+left to right direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 14
+skinparam linetype ortho
+skinparam ArrowColor #008C8C
+skinparam ArrowThickness 2
+skinparam ClassBorderColor #008C8C
+skinparam ClassBackgroundColor #EFF6F7
+skinparam ClassHeaderBackgroundColor #C8F169
+skinparam InterfaceBackgroundColor #0B1F33
+skinparam InterfaceBorderColor #0B1F33
+skinparam InterfaceFontColor #FFFFFF
+skinparam PackageBorderColor #7A8C99
+skinparam NoteBackgroundColor #FFF8D9
+skinparam NoteBorderColor #F4B942
+skinparam LegendBackgroundColor #F7FAFA
+skinparam LegendBorderColor #008C8C
+skinparam nodesep 55
+skinparam ranksep 55
+
+package "ANTES DO PADRÃO — problema de projeto" #FDEEEF {
+  class BeforeComposite <<versão inicial>> {
+    + {static} calculateScenario(): BudgetSnapshot
+    - {static} plannedCost(node: Object): BigDecimal
+    - {static} actualCost(node: Object): BigDecimal
+    - {static} earnedValue(node: Object): BigDecimal
+  }
+
+  class "BeforeComposite.Service\n(record interno)" as LegacyService <<não é arquivo separado>> {
+    - plannedQuantity: BigDecimal
+    - completedQuantity: BigDecimal
+    - unitCost: BigDecimal
+    - actualCost: BigDecimal
+  }
+
+  class "BeforeComposite.Package\n(record interno)" as LegacyPackage <<não é arquivo separado>> {
+    - children: List<Object>
+  }
+
+  class "java.lang.Object\n(tipo genérico)" as Object <<não criado pelo projeto>>
+
+  BeforeComposite *-- LegacyService : declara
+  BeforeComposite *-- LegacyPackage : declara
+  LegacyPackage "1" o-- "0..*" Object : children
+
+  note bottom of BeforeComposite
+    Problemas da versão inicial:
+    • usa Object e List<Object>
+    • depende de instanceof
+    • percorre a árvore três vezes
+    • cliente conhece detalhes dos tipos
+    • difícil evoluir sem mexer nos cálculos
+
+    Observação: Service e Package aqui são
+    records privados dentro de BeforeComposite.java,
+    não arquivos separados da pasta src.
+  end note
+}
+
+package "DEPOIS — solução com Composite" #EAF7F5 {
+  interface BudgetComponent <<Component>> {
+    + code(): String
+    + description(): String
+    + snapshot(): BudgetSnapshot
+    + printTo(out, indentation): void
+  }
+
+  class ServiceItem <<Leaf>> {
+    - code: String
+    - description: String
+    - unit: String
+    - priceReference: String
+    - plannedQuantity: BigDecimal
+    - completedQuantity: BigDecimal
+    - unitCost: BigDecimal
+    - actualCost: BigDecimal
+    --
+    + snapshot(): BudgetSnapshot
+    + printTo(out, indentation): void
+  }
+
+  class WorkPackage <<Composite>> {
+    - code: String
+    - description: String
+    - children: List<BudgetComponent>
+    --
+    + add(child): WorkPackage
+    + remove(child): boolean
+    + children(): List<BudgetComponent>
+    + snapshot(): BudgetSnapshot
+    + printTo(out, indentation): void
+  }
+
+  class BudgetSnapshot <<Value Object>> {
+    + plannedCost: BigDecimal
+    + actualCost: BigDecimal
+    + earnedValue: BigDecimal
+    --
+    + progressPercent(): BigDecimal
+    + costPerformanceIndex(): BigDecimal
+    + costVariance(): BigDecimal
+    + plus(other): BudgetSnapshot
+    + zero(): BudgetSnapshot
+  }
+
+  class HospitalRenovationScenario <<Factory / cenário>> {
+    + {static} create(): WorkPackage
+    - {static} service(...): ServiceItem
+  }
+
+  class Main <<Client>> {
+    + {static} main(args): void
+    - {static} verifySameResult(before, after): void
+  }
+
+  class Money <<utilitário>> {
+    ~ {static} amount(value): BigDecimal
+    ~ {static} quantity(value): BigDecimal
+    ~ {static} format(value): String
+  }
+
+  BudgetComponent <|.. ServiceItem : implementa
+  BudgetComponent <|.. WorkPackage : implementa
+  WorkPackage "1" o-- "0..*" BudgetComponent : children
+  BudgetComponent --> BudgetSnapshot : snapshot()
+  ServiceItem ..> Money : converte valores
+  HospitalRenovationScenario ..> WorkPackage : cria pacotes
+  HospitalRenovationScenario ..> ServiceItem : cria serviços
+  HospitalRenovationScenario ..> Money : cria BigDecimal
+  Main ..> HospitalRenovationScenario : carrega cenário
+  Main --> BudgetComponent : usa contrato
+  Main ..> BudgetSnapshot : lê indicadores
+  Main ..> Money : formata saída
+
+  note bottom of WorkPackage
+    Ponto central do Composite:
+    for (BudgetComponent child : children)
+        total = total.plus(child.snapshot());
+
+    O pacote não precisa saber se o filho
+    é ServiceItem ou outro WorkPackage.
+  end note
+
+  note bottom of ServiceItem
+    Folha da árvore:
+    PV = plannedQuantity × unitCost
+    EV = completedQuantity × unitCost
+    AC = actualCost
+  end note
+}
+
+BeforeComposite ..> BudgetSnapshot : usa mesmo resultado
+BeforeComposite ..> Money : cria valores exatos
+Main ..> BeforeComposite : executa versão antes
+
+legend right
+  |= Termo |= Papel no projeto |
+  | Component | Contrato comum: BudgetComponent |
+  | Leaf | Serviço final sem filhos: ServiceItem |
+  | Composite | Pacote que contém componentes: WorkPackage |
+  | Client | Main usa a abstração, não os tipos concretos |
+  | PV | custo planejado |
+  | AC | custo realizado |
+  | EV | valor agregado |
+  | CPI | EV / AC; abaixo de 1 indica alerta |
+endlegend
+
+note "Resultado da refatoração\n• comportamento preservado: PV, AC e EV iguais ao antes\n• baixo acoplamento: Main depende de BudgetComponent\n• alta coesão: cada classe mantém sua regra\n• flexibilidade: árvore com profundidade variável\n• extensibilidade: novos componentes implementam o contrato\n• cuidado: evitar ciclos e uso sem hierarquia real" as Principles #E9F7D0
+Principles .. BudgetComponent
+
+@enduml
